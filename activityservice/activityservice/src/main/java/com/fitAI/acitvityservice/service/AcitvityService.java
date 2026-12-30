@@ -4,10 +4,6 @@ import com.fitAI.acitvityservice.ActivityRepository;
 import com.fitAI.acitvityservice.dto.ActivityResponse;
 import com.fitAI.acitvityservice.dto.ActivityRequest;
 import com.fitAI.acitvityservice.model.Activity;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-import org.springframework.amqp.rabbit.core.RabbitTemplate;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
@@ -16,22 +12,11 @@ import java.util.stream.Collectors;
 @Service
 public class AcitvityService {
 
-    private static final Logger log = LoggerFactory.getLogger(AcitvityService.class);
-
     private final ActivityRepository activityRepository;
-    private final RabbitTemplate rabbitTemplate;
 
-    public AcitvityService(ActivityRepository activityRepository,
-                           RabbitTemplate rabbitTemplate) {
+    public AcitvityService(ActivityRepository activityRepository) {
         this.activityRepository = activityRepository;
-        this.rabbitTemplate = rabbitTemplate;
     }
-
-    @Value("${rabbitmq.exchange.name}")
-    private String exchange;
-
-    @Value("${rabbitmq.routing.key}")
-    private String routingKey;
 
     public ActivityResponse trackActivity(ActivityRequest request) {
 
@@ -48,15 +33,8 @@ public class AcitvityService {
                 .additionalMetrics(request.getAdditionalMetrics())
                 .build();
 
-        Activity savedActivity = activityRepository.save(activity);
-
-        try {
-            rabbitTemplate.convertAndSend(exchange, routingKey, savedActivity);
-        } catch (Exception e) {
-            log.error("Failed to publish activity to rabbitMQ: ", e);
-        }
-
-        return mapToResponse(savedActivity);
+        activity.queueEvent();
+        return mapToResponse(activityRepository.save(activity));
     }
 
     private int calculateCaloriesBurned(String type, Integer duration) {
@@ -109,9 +87,7 @@ public class AcitvityService {
                 .collect(Collectors.toList());
     }
 
-    public ActivityResponse getUserActivityById(String activityId) {
-        return activityRepository.findById(activityId)
-                .map(this::mapToResponse)
-                .orElseThrow(() -> new RuntimeException("Activity Not found with id :" + activityId));
+    public java.util.Optional<ActivityResponse> getUserActivityById(String activityId, String owner) {
+        return activityRepository.findByIdAndUserId(activityId, owner).map(this::mapToResponse);
     }
 }

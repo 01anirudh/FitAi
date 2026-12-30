@@ -4,7 +4,7 @@ const ACTIVITY_TYPES = [
   { value: 'RUNNING',       label: '🏃 Running' },
   { value: 'CYCLING',       label: '🚴 Cycling' },
   { value: 'SWIMMING',      label: '🏊 Swimming' },
-  { value: 'WEIGHTLIFTING', label: '🏋️ Weight Lifting' },
+  { value: 'WEIGHT_TRAINING', label: '🏋️ Weight Lifting' },
   { value: 'YOGA',          label: '🧘 Yoga' },
   { value: 'WALKING',       label: '🚶 Walking' },
   { value: 'OTHER',         label: '⚡ Other' },

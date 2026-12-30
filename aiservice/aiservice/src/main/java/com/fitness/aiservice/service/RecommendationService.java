@@ -20,8 +20,7 @@ public class RecommendationService {
         return recommendationRepository.findByUserId(userId);
     }
 
-    public Recommendation getActivityRecommendation(String activityId) {
-        return recommendationRepository.findByActivityId(activityId)
-                .orElseThrow(()-> new RuntimeException("No Recommendation Found with this activity "+ activityId));
+    public java.util.Optional<Recommendation> getActivityRecommendation(String activityId, String userId) {
+        return recommendationRepository.findByActivityIdAndUserId(activityId, userId);
     }
 }

@@ -7,7 +7,7 @@ export default function AIRecommendations({ activities, token }) {
   const [loading, setLoading]   = useState({});         // { [activityId]: bool }
 
   async function loadRec(activityId) {
-    if (recs[activityId] !== undefined) {
+    if (recs[activityId] || expanded === activityId) {
       // Toggle: collapse if already open
       setExpanded(prev => prev === activityId ? null : activityId);
       return;
@@ -18,7 +18,7 @@ export default function AIRecommendations({ activities, token }) {
       const data = await getRecommendationForActivity(token, activityId);
       setRecs(r => ({ ...r, [activityId]: data }));
     } catch {
-      setRecs(r => ({ ...r, [activityId]: null }));
+      setRecs(r => ({ ...r, [activityId]: false }));
     } finally {
       setLoading(l => ({ ...l, [activityId]: false }));
     }
@@ -42,7 +42,7 @@ export default function AIRecommendations({ activities, token }) {
           return (
             <div key={id} className="ai-item">
               <button className="ai-header" onClick={() => loadRec(id)}>
-                <span className="ai-activity-name">{type.replace('WEIGHTLIFTING', 'WEIGHT LIFTING')} — {a.duration ?? '?'} min</span>
+                <span className="ai-activity-name">{type.replace('WEIGHT_TRAINING', 'WEIGHT LIFTING')} — {a.duration ?? '?'} min</span>
                 <span className={`ai-chevron ${isOpen ? 'open' : ''}`}>›</span>
               </button>
 
@@ -50,6 +50,7 @@ export default function AIRecommendations({ activities, token }) {
                 <div className="ai-body">
                   {busy && <div className="spinner" style={{ margin: '12px auto' }} />}
 
+                  {!busy && rec === false && <p>Could not load recommendation. Close and reopen to retry.</p>}
                   {!busy && rec === null && (
                     <p className="ai-pending">⏳ AI is still processing this workout. Check back in a moment.</p>
                   )}

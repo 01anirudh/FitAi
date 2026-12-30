@@ -26,22 +26,42 @@ public class RabbitMQConfig {
     @Value("${spring.rabbitmq.uri}")
     private String rabbitmqUri;
 
-    /**
-     * Explicitly configure ConnectionFactory from the full amqps:// URI with SSL.
-     * Spring Boot's auto-config does not correctly extract the host from amqps:// URIs,
-     * always falling back to localhost. This bean overrides that behaviour.
-     */
     @Bean
     public CachingConnectionFactory connectionFactory() throws Exception {
-        com.rabbitmq.client.ConnectionFactory rabbitFactory = new com.rabbitmq.client.ConnectionFactory();
-        rabbitFactory.setUri(rabbitmqUri);   // parses host, port, user, password, vhost
-        rabbitFactory.useSslProtocol();      // enables TLS for amqps://
-        return new CachingConnectionFactory(rabbitFactory);
+        java.net.URI uri = java.net.URI.create(rabbitmqUri);
+        com.rabbitmq.client.ConnectionFactory rabbit = new com.rabbitmq.client.ConnectionFactory();
+        rabbit.setUri(uri);
+        if ("amqps".equals(uri.getScheme())) {
+            rabbit.useSslProtocol(javax.net.ssl.SSLContext.getDefault());
+            rabbit.enableHostnameVerification();
+        } else if (!"amqp".equals(uri.getScheme()) ||
+                !java.util.Set.of("localhost", "127.0.0.1", "rabbitmq").contains(uri.getHost())) {
+            throw new IllegalArgumentException("Use amqps for remote brokers");
+        }
+        rabbit.setConnectionTimeout(5000);
+        rabbit.setHandshakeTimeout(5000);
+        CachingConnectionFactory factory = new CachingConnectionFactory(rabbit);
+        factory.setPublisherConfirmType(CachingConnectionFactory.ConfirmType.CORRELATED);
+        factory.setPublisherReturns(true);
+        return factory;
+    }
+
+    @Bean
+    public Queue deadLetters() { return new Queue(queue + ".dead", true); }
+
+    @Bean
+    public TopicExchange deadExchange() { return new TopicExchange(exchange + ".dead"); }
+
+    @Bean
+    public Binding deadBinding() {
+        return BindingBuilder.bind(deadLetters()).to(deadExchange()).with(routingKey);
     }
 
     @Bean
     public Queue activityQueue() {
-        return new Queue(queue, true);
+        return org.springframework.amqp.core.QueueBuilder.durable(queue)
+                .deadLetterExchange(exchange + ".dead")
+                .deadLetterRoutingKey(routingKey).build();
     }
 
     @Bean

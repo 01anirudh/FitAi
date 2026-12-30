@@ -44,6 +44,7 @@ export async function getRecommendationForActivity(token, activityId) {
   const res = await fetch(`${CONFIG.gatewayUrl}/api/recommendations/activity/${activityId}`, {
     headers: { Authorization: `Bearer ${token}` },
   });
-  if (!res.ok) return null; // recommendation may not exist yet
+  if (res.status === 404) return null;
+  if (!res.ok) throw new Error('Recommendation unavailable');
   return res.json();
 }

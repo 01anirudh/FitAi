@@ -21,8 +21,6 @@ public class SecurityConfig {
                         .pathMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                         // Allow Keycloak-based user registration without auth
                         .pathMatchers(HttpMethod.POST, "/api/users/keycloak-register").permitAll()
-                        // Allow GET on user profile validation without auth (internal call)
-                        .pathMatchers(HttpMethod.GET, "/api/users/*/validate").permitAll()
                         // Secure all other endpoints (including legacy /register)
                         .anyExchange().authenticated()
                 )
