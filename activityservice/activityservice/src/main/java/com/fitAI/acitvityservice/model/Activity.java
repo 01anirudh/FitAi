@@ -26,6 +26,12 @@ public class Activity {
     @LastModifiedDate
     private LocalDateTime updatedAt;
 
+    // Same write as the activity. Absent legacy flags are ignored.
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    private boolean publishPending;
+
+    public void queueEvent() { publishPending = true; }
+
     public Activity() {}
 
     public Activity(String id, String userId, ActivityType type, Integer duration,

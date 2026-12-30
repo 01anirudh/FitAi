@@ -24,6 +24,12 @@ public class ActivityController {
     public ResponseEntity<ActivityResponse> trackAcitvity(
             @RequestBody ActivityRequest request,
             @AuthenticationPrincipal Jwt jwt) {
+        if (request.getType() == null || request.getDuration() == null ||
+                request.getDuration() < 1 || request.getDuration() > 1440 ||
+                (request.getCaloriesBurned() != null && request.getCaloriesBurned() < 0) ||
+                (request.getAdditionalMetrics() != null && request.getAdditionalMetrics().toString().length() > 2000)) {
+            return ResponseEntity.badRequest().build();
+        }
         request.setUserId(jwt.getSubject());
         return ResponseEntity.ok(activityService.trackActivity(request));
     }
@@ -36,7 +42,7 @@ public class ActivityController {
     }
 
     @GetMapping("/{activityId}")
-    public ResponseEntity<ActivityResponse> getUserActivity(@PathVariable String activityId) {
-        return ResponseEntity.ok(activityService.getUserActivityById(activityId));
+    public ResponseEntity<ActivityResponse> getUserActivity(@PathVariable String activityId, @AuthenticationPrincipal Jwt jwt) {
+        return ResponseEntity.of(activityService.getUserActivityById(activityId, jwt.getSubject()));
     }
 }

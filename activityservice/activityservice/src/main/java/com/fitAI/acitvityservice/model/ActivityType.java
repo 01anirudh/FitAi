@@ -5,6 +5,7 @@ public enum ActivityType {
         WALKING,
         CYCLING,
         SWIMMING,
+        @com.fasterxml.jackson.annotation.JsonAlias("WEIGHTLIFTING")
         WEIGHT_TRAINING,
         YOGA,
         HIIT,

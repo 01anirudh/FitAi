@@ -1,11 +1,11 @@
 import React from 'react';
 
 const ICONS = {
-  RUNNING:'🏃', CYCLING:'🚴', SWIMMING:'🏊', WEIGHTLIFTING:'🏋️',
+  RUNNING:'🏃', CYCLING:'🚴', SWIMMING:'🏊', WEIGHT_TRAINING:'🏋️',
   YOGA:'🧘', WALKING:'🚶', OTHER:'⚡',
 };
 const NAMES = {
-  RUNNING:'Running', CYCLING:'Cycling', SWIMMING:'Swimming', WEIGHTLIFTING:'Weight Lifting',
+  RUNNING:'Running', CYCLING:'Cycling', SWIMMING:'Swimming', WEIGHT_TRAINING:'Weight Lifting',
   YOGA:'Yoga', WALKING:'Walking', OTHER:'Other',
 };
 

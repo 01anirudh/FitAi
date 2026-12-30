@@ -7,29 +7,28 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestClient;
 
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 @Service
 public class GeminiAIService {
 
-    private static final Logger log = LoggerFactory.getLogger(GeminiAIService.class);
 
     @Value("${gemini.api.key}")
     private String geminiApiKey;
 
-    private static final String GEMINI_API_URL =
-            "https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent";
+    @Value("${GEMINI_MODEL:gemini-1.5-flash}")
+    private String model;
 
     private final ObjectMapper objectMapper = new ObjectMapper();
 
     public String generateRecommendation(String prompt) {
         try {
-            RestClient restClient = RestClient.create();
+            var factory = new org.springframework.http.client.SimpleClientHttpRequestFactory();
+            factory.setConnectTimeout(3000);
+            factory.setReadTimeout(15000);
+            RestClient restClient = RestClient.builder().requestFactory(factory).build();
 
             // Build the request body for Gemini API
             Map<String, Object> requestBody = Map.of(
@@ -45,7 +44,7 @@ public class GeminiAIService {
             );
 
             String response = restClient.post()
-                    .uri(GEMINI_API_URL)
+                    .uri("https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent", model)
                     .header("Content-Type", "application/json")
                     .header("x-goog-api-key", geminiApiKey)
                     .body(requestBody)
@@ -54,32 +53,27 @@ public class GeminiAIService {
 
             return extractTextFromResponse(response);
 
-        } catch (Exception e) {
-            log.error("Error calling Gemini API: {}", e.getMessage(), e);
-            return null;
+        } catch (org.springframework.web.client.HttpClientErrorException error) {
+            int code = error.getStatusCode().value();
+            if (code == 429 || code == 408) throw new ProviderFailure();
+            throw new IllegalArgumentException("Provider rejected request");
+        } catch (org.springframework.web.client.RestClientException error) {
+            throw new ProviderFailure();
         }
     }
 
-    private String extractTextFromResponse(String jsonResponse) {
+    static class ProviderFailure extends RuntimeException {}
+
+    private String extractTextFromResponse(String response) {
         try {
-            JsonNode root = objectMapper.readTree(jsonResponse);
-            return root
-                    .path("candidates")
-                    .get(0)
-                    .path("content")
-                    .path("parts")
-                    .get(0)
-                    .path("text")
-                    .asText();
-        } catch (Exception e) {
-            log.error("Error parsing Gemini response: {}", e.getMessage());
-            return null;
+            JsonNode text = objectMapper.readTree(response).at("/candidates/0/content/parts/0/text");
+            if (!text.isTextual()) throw new ProviderFailure();
+            return text.textValue();
+        } catch (Exception error) {
+            throw new ProviderFailure();
         }
     }
 
-    /**
-     * Build a structured fitness recommendation prompt from activity data.
-     */
     public String buildFitnessPrompt(String activityType, int duration, int caloriesBurned,
                                       Map<String, Object> additionalMetrics) {
         StringBuilder prompt = new StringBuilder();
@@ -109,45 +103,19 @@ public class GeminiAIService {
      * Parse structured JSON response from Gemini into recommendation fields.
      */
     public ParsedRecommendation parseRecommendationResponse(String rawResponse) {
-        if (rawResponse == null) {
-            return createDefaultRecommendation();
-        }
-
         try {
-            // Extract JSON from response (remove markdown code blocks if present)
-            String jsonStr = rawResponse.trim();
-            if (jsonStr.startsWith("```")) {
-                jsonStr = jsonStr.replaceAll("```json|```", "").trim();
+            String json = rawResponse.trim().replaceFirst("^```(?:json)?", "").replaceFirst("```$", "");
+            JsonNode root = objectMapper.readTree(json);
+            if (!root.path("recommendation").isTextual() || root.path("recommendation").asText().isBlank())
+                throw new ProviderFailure();
+            for (String key : List.of("improvements", "suggestions", "safety")) {
+                if (!root.path(key).isArray()) throw new ProviderFailure();
+                for (JsonNode item : root.path(key)) if (!item.isTextual()) throw new ProviderFailure();
             }
-
-            JsonNode node = objectMapper.readTree(jsonStr);
-
-            String recommendation = node.path("recommendation").asText("Keep up the great work!");
-
-            List<String> improvements = new ArrayList<>();
-            node.path("improvements").forEach(item -> improvements.add(item.asText()));
-
-            List<String> suggestions = new ArrayList<>();
-            node.path("suggestions").forEach(item -> suggestions.add(item.asText()));
-
-            List<String> safety = new ArrayList<>();
-            node.path("safety").forEach(item -> safety.add(item.asText()));
-
-            return new ParsedRecommendation(recommendation, improvements, suggestions, safety);
-
-        } catch (Exception e) {
-            log.error("Error parsing recommendation JSON: {}", e.getMessage());
-            return createDefaultRecommendation();
+            return objectMapper.treeToValue(root, ParsedRecommendation.class);
+        } catch (Exception malformed) {
+            throw new ProviderFailure();
         }
-    }
-
-    private ParsedRecommendation createDefaultRecommendation() {
-        return new ParsedRecommendation(
-                "Great workout! Keep maintaining your fitness routine.",
-                List.of("Focus on proper form", "Gradually increase intensity", "Track your progress regularly"),
-                List.of("Try interval training", "Add strength training to complement cardio", "Consider yoga for flexibility"),
-                List.of("Stay hydrated", "Warm up before and cool down after each session")
-        );
     }
 
     public record ParsedRecommendation(

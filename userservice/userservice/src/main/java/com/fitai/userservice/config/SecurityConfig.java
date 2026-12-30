@@ -19,7 +19,6 @@ public class SecurityConfig {
                         // Allow Keycloak registration and health check without auth
                         .requestMatchers(HttpMethod.POST, "/api/users/keycloak-register").permitAll()
                         // User validation called internally by activity-service
-                        .requestMatchers(HttpMethod.GET, "/api/users/*/validate").permitAll()
                         // All other requests (including legacy /register) need valid JWT
                         .anyRequest().authenticated()
                 )

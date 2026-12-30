@@ -23,10 +23,17 @@ public class KeycloakAdminService {
     @Value("${spring.security.oauth2.resourceserver.jwt.issuer-uri}")
     private String issuerUri;
 
-    @Value("${keycloak.admin.password:admin}")
+    @Value("${keycloak.admin.password}")
     private String adminPassword;
 
-    private final RestTemplate restTemplate = new RestTemplate();
+    private final RestTemplate restTemplate;
+
+    public KeycloakAdminService() {
+        var factory = new org.springframework.http.client.SimpleClientHttpRequestFactory();
+        factory.setConnectTimeout(3000);
+        factory.setReadTimeout(10000);
+        restTemplate = new RestTemplate(factory);
+    }
 
     /** Derives https://keycloak-host from the issuer URI */
     private String baseUrl() {
@@ -82,7 +89,7 @@ public class KeycloakAdminService {
         user.put("firstName", firstName);
         user.put("lastName", lastName);
         user.put("enabled", true);
-        user.put("emailVerified", true);
+        user.put("emailVerified", false);
         user.put("credentials", List.of(credential));
 
         HttpHeaders headers = new HttpHeaders();
@@ -95,12 +102,11 @@ public class KeycloakAdminService {
                     new HttpEntity<>(user, headers),
                     Void.class
             );
-            log.info("Created Keycloak user: username={}, email={}", username, email);
         } catch (HttpClientErrorException e) {
             if (e.getStatusCode() == HttpStatus.CONFLICT) {
                 throw new RuntimeException("Username or email is already taken");
             }
-            log.error("Keycloak user creation failed: {}", e.getResponseBodyAsString());
+            log.warn("Keycloak registration failed with status {}", e.getStatusCode().value());
             throw new RuntimeException("Registration failed. Please try again.");
         }
     }
